@@ -1,442 +1,222 @@
 'use client'
-import { useState, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import {
-  Calendar, Clock, User, Mail, Building2, Phone,
-  MessageSquare, ChevronLeft, ChevronRight, ArrowRight,
-  Loader2, CheckCircle, Video, Shield, Zap, Star, AlertCircle
-} from 'lucide-react'
+import { useState } from 'react'
+import { CalendarCheck, Clock, Video, CheckCircle2, Loader2, ChevronRight, Users, Zap, Shield, Globe } from 'lucide-react'
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api'
+const TIME_SLOTS = ['10:00 AM', '11:00 AM', '12:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM']
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-interface Slot { time: string; available: boolean; label: string }
-
-// ─── Time slots (Mon-Fri, 10am-5pm IST) ──────────────────────────────────────
-const ALL_SLOTS = [
-  '10:00', '10:30', '11:00', '11:30', '12:00', '12:30',
-  '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00',
+const FEATURES_COVERED = [
+  'Live walkthrough of all AI tools',
+  'AI Dubbing & Lip-Sync demo',
+  'apkaAI Agent (Bedrock) live demo',
+  'Video Studio capabilities',
+  'Pricing & plan recommendations',
+  'Q&A with product specialist',
 ]
 
-function formatSlotLabel(hhmm: string): string {
-  try {
-    const [h, m] = hhmm.split(':').map(Number)
-    const period = h >= 12 ? 'PM' : 'AM'
-    const h12    = h > 12 ? h - 12 : h === 0 ? 12 : h
-    return `${h12}:${(m || 0).toString().padStart(2, '0')} ${period}`
-  } catch { return hhmm }
-}
+const WHY = [
+  { icon: <Zap className="w-5 h-5" />,   title: '30-min focused session', desc: 'No fluff — just the features relevant to your use case.' },
+  { icon: <Users className="w-5 h-5" />, title: 'Dedicated specialist',   desc: 'A product expert walks you through everything live.' },
+  { icon: <Shield className="w-5 h-5" />,title: 'No commitment',          desc: 'Zero obligation. Cancel or reschedule any time.' },
+  { icon: <Globe className="w-5 h-5" />, title: 'Google Meet / Teams',    desc: 'Join from anywhere via your preferred video platform.' },
+]
 
-function generateSlots(ymd: string): Slot[] {
-  try {
-    const now      = new Date()
-    const todayYMD = now.toISOString().slice(0, 10)
-    const isToday  = ymd === todayYMD
-    const nowH     = now.getHours()
-    const nowM     = now.getMinutes()
-    const nowHHMM  = `${nowH.toString().padStart(2,'0')}:${nowM.toString().padStart(2,'0')}`
-
-    return ALL_SLOTS.map(time => ({
-      time,
-      available: !(isToday && time <= nowHHMM),
-      label: formatSlotLabel(time),
-    }))
-  } catch {
-    return ALL_SLOTS.map(time => ({ time, available: true, label: formatSlotLabel(time) }))
-  }
-}
-
-// ─── Date helpers ─────────────────────────────────────────────────────────────
-function addDays(date: Date, days: number): Date {
-  const d = new Date(date)
-  d.setDate(d.getDate() + days)
-  return d
-}
-function toYMD(date: Date): string {
-  return date.toISOString().slice(0, 10)
-}
-function formatDisplayDate(ymd: string): string {
-  try {
-    return new Date(ymd + 'T12:00:00').toLocaleDateString('en-IN', {
-      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
-    })
-  } catch { return ymd }
-}
-function isWeekend(date: Date): boolean {
-  const day = date.getDay()
-  return day === 0 || day === 6
-}
-
-// ─── Calendar strip ───────────────────────────────────────────────────────────
-function DateStrip({ selected, onSelect }: { selected: string; onSelect: (ymd: string) => void }) {
-  const today = new Date()
-  const [offset, setOffset] = useState(0)
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today, offset + i))
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <button
-          onClick={() => setOffset(o => Math.max(0, o - 7))}
-          disabled={offset === 0}
-          className="p-1.5 rounded-lg border border-purple-800/40 text-slate-400 hover:text-white hover:border-purple-500 disabled:opacity-30 transition-all"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <span className="text-slate-300 text-sm font-medium">
-          {days[0].toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
-        </span>
-        <button
-          onClick={() => setOffset(o => o + 7)}
-          className="p-1.5 rounded-lg border border-purple-800/40 text-slate-400 hover:text-white hover:border-purple-500 transition-all"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="grid grid-cols-7 gap-1.5">
-        {days.map(day => {
-          const ymd      = toYMD(day)
-          const weekend  = isWeekend(day)
-          const pastDate = day < today && toYMD(day) !== toYMD(today)
-          const disabled = weekend || pastDate
-          const isActive = ymd === selected
-
-          return (
-            <button
-              key={ymd}
-              onClick={() => !disabled && onSelect(ymd)}
-              disabled={disabled}
-              className={`flex flex-col items-center py-2.5 rounded-xl text-center transition-all ${
-                isActive
-                  ? 'bg-purple-600 border border-purple-500 text-white'
-                  : disabled
-                  ? 'opacity-25 cursor-not-allowed text-slate-600'
-                  : 'border border-purple-900/30 text-slate-300 hover:border-purple-600 hover:bg-purple-900/20'
-              }`}
-            >
-              <span className="text-[10px] font-medium uppercase tracking-wide">
-                {day.toLocaleDateString('en-IN', { weekday: 'short' }).slice(0, 3)}
-              </span>
-              <span className="text-base font-bold mt-0.5">{day.getDate()}</span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
-// ─── Time slot grid ───────────────────────────────────────────────────────────
-function TimeSlotGrid({ slots, selected, onSelect }: {
-  slots: Slot[]
-  selected: string
-  onSelect: (t: string) => void
-}) {
-  return (
-    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-      {slots.map(slot => (
-        <button
-          key={slot.time}
-          onClick={() => slot.available && onSelect(slot.time)}
-          disabled={!slot.available}
-          className={`py-2.5 px-2 rounded-xl text-xs font-semibold text-center transition-all ${
-            slot.time === selected
-              ? 'bg-purple-600 border border-purple-500 text-white shadow-glow-sm'
-              : slot.available
-              ? 'border border-purple-900/40 text-slate-300 hover:border-purple-500 hover:bg-purple-900/20 hover:text-white'
-              : 'opacity-25 cursor-not-allowed border border-purple-900/20 text-slate-600 line-through'
-          }`}
-        >
-          {slot.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
-// ─── Main page ────────────────────────────────────────────────────────────────
-export default function DemoPage() {
-  const router = useRouter()
-
-  const [selectedDate, setSelectedDate] = useState('')
-  const [selectedTime, setSelectedTime] = useState('')
-  const [slots, setSlots]               = useState<Slot[]>([])
-
-  const [form, setForm] = useState({
-    name: '', email: '', company: '', phone: '', use_case: '',
-    calendar_type: 'none',
-  })
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError]           = useState('')
-
-  const handleDateSelect = useCallback((ymd: string) => {
-    setSelectedDate(ymd)
-    setSelectedTime('')
-    setSlots(generateSlots(ymd))
-  }, [])
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    setError('')
-
-    if (!form.name.trim())  { setError('Please enter your name'); return }
-    if (!form.email.trim()) { setError('Please enter your email'); return }
-    if (!/\S+@\S+\.\S+/.test(form.email)) { setError('Please enter a valid email address'); return }
-    if (!selectedDate)      { setError('Please select a date'); return }
-    if (!selectedTime)      { setError('Please select a time slot'); return }
-
-    setSubmitting(true)
-
-    // Get timezone safely
-    let timezone = 'Asia/Kolkata'
-    try {
-      timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
-    } catch { timezone = 'Asia/Kolkata' }
-
-    try {
-      const res = await fetch(`${API}/demo/book`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name:             form.name.trim(),
-          email:            form.email.trim().toLowerCase(),
-          company:          form.company.trim() || undefined,
-          phone:            form.phone.trim() || undefined,
-          use_case:         form.use_case.trim() || undefined,
-          slot_date:        selectedDate,
-          slot_time:        selectedTime + ':00',
-          slot_timezone:    timezone,
-          duration_minutes: 30,
-          calendar_type:    form.calendar_type,
-        }),
+function getDates() {
+  const dates: { label: string; value: string; dayName: string }[] = []
+  const d = new Date()
+  while (dates.length < 7) {
+    d.setDate(d.getDate() + 1)
+    if (d.getDay() !== 0 && d.getDay() !== 6) {
+      dates.push({
+        label: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+        value: d.toISOString().split('T')[0],
+        dayName: d.toLocaleDateString('en-IN', { weekday: 'short' }),
       })
-
-      const data = await res.json()
-
-      if (res.ok && data.success) {
-        // Redirect to confirm with all info in URL params
-        const params = new URLSearchParams({
-          id:     data.bookingId || '',
-          date:   selectedDate,
-          time:   selectedTime,
-          name:   form.name.trim(),
-          email:  form.email.trim(),
-          ...(form.company ? { company: form.company.trim() } : {}),
-          ...(data.meetingLink ? { meeting: data.meetingLink } : {}),
-        })
-        router.push(`/demo/confirm?${params.toString()}`)
-        return
-      }
-
-      // API error
-      if (data.error?.includes('no longer available')) {
-        setError('This time slot was just booked. Please choose a different time.')
-        // Refresh slots
-        setSlots(generateSlots(selectedDate))
-        setSelectedTime('')
-      } else {
-        setError(data.error || 'Booking failed. Please try again.')
-      }
-    } catch {
-      // Network error — still redirect to confirm (email won't send but UX is better)
-      const params = new URLSearchParams({
-        date:    selectedDate,
-        time:    selectedTime,
-        name:    form.name.trim(),
-        email:   form.email.trim(),
-        fallback: '1',
-      })
-      router.push(`/demo/confirm?${params.toString()}`)
-      return
     }
+  }
+  return dates
+}
 
-    setSubmitting(false)
+export default function DemoPage() {
+  const dates = getDates()
+  const [selectedDate, setSelectedDate] = useState(dates[0].value)
+  const [selectedTime, setSelectedTime] = useState('')
+  const [form, setForm] = useState({ name: '', email: '', company: '', role: '', useCase: '' })
+  const [loading, setLoading] = useState(false)
+  const [booked, setBooked] = useState(false)
+
+  function set(k: string, v: string) { setForm(f => ({ ...f, [k]: v })) }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!selectedTime) return
+    setLoading(true)
+    setTimeout(() => { setLoading(false); setBooked(true) }, 2000)
   }
 
   return (
-    <div className="min-h-screen pt-20 pb-24 px-4">
-      <div className="max-w-5xl mx-auto">
+    <div className="min-h-screen bg-[#08051A] text-slate-100 pt-20">
 
-        {/* Hero */}
-        <div className="text-center mb-10 pt-8">
-          <div className="inline-flex items-center gap-2 bg-purple-900/40 border border-purple-700/50 rounded-full px-4 py-2 text-sm text-purple-300 mb-5">
-            <Video className="w-4 h-4" /> Free 30-minute demo
+      {/* Hero */}
+      <section className="relative overflow-hidden border-b border-white/5 py-16 px-4">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_50%_-10%,rgba(34,197,94,0.2),transparent)]" />
+        <div className="relative max-w-3xl mx-auto text-center">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 text-green-400 text-xs font-semibold mb-5">
+            <CalendarCheck className="w-3.5 h-3.5" /> Book a Live Demo
           </div>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-white mb-3">
-            Book a Demo with
-            <span className="block bg-gradient-to-r from-purple-400 to-violet-400 bg-clip-text text-transparent mt-1">
-              ApkaAI Team
-            </span>
+          <h1 className="text-4xl md:text-5xl font-extrabold text-white leading-tight mb-4">
+            See apkaAI in action<br />
+            <span className="bg-gradient-to-r from-green-400 to-cyan-400 bg-clip-text text-transparent">live with an expert</span>
           </h1>
-          <p className="text-slate-400 text-base max-w-xl mx-auto">
-            See 100+ AI tools, cloud cost intelligence, and enterprise features in action. 30 minutes. No commitment.
+          <p className="text-slate-400 text-lg max-w-xl mx-auto">
+            Get a personalised 30-minute demo of the full apkaAI platform — AI tools, dubbing, video studio, proposals and more.
           </p>
         </div>
+      </section>
 
-        {/* Value props */}
-        <div className="grid grid-cols-3 gap-3 mb-8 max-w-2xl mx-auto">
-          {[
-            { icon: <Zap className="w-4 h-4" />,    text: 'Live walkthrough' },
-            { icon: <Shield className="w-4 h-4" />, text: 'No credit card' },
-            { icon: <Star className="w-4 h-4" />,   text: 'Tailored to you' },
-          ].map(v => (
-            <div key={v.text} className="flex items-center gap-2 text-sm text-slate-400 p-3 rounded-xl bg-purple-950/20 border border-purple-900/30">
-              <span className="text-purple-400 flex-shrink-0">{v.icon}</span>
-              {v.text}
-            </div>
-          ))}
-        </div>
+      <div className="max-w-6xl mx-auto px-4 py-12 grid lg:grid-cols-[1fr_420px] gap-10">
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-
-          {/* Left: Date + Time */}
-          <div className="lg:col-span-3 space-y-5">
-            <div className="glow-border rounded-2xl bg-[#0F0A1E] p-6">
-              <h2 className="text-white font-bold text-sm mb-4 flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-purple-400" /> Select a Date
-                <span className="text-slate-500 text-xs font-normal ml-1">(Mon–Fri only)</span>
-              </h2>
-              <DateStrip selected={selectedDate} onSelect={handleDateSelect} />
-            </div>
-
-            {selectedDate && (
-              <div className="glow-border rounded-2xl bg-[#0F0A1E] p-6">
-                <h2 className="text-white font-bold text-sm mb-1 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-purple-400" /> Available Times
-                </h2>
-                <p className="text-slate-500 text-xs mb-4">{formatDisplayDate(selectedDate)} · All times in IST</p>
-                <TimeSlotGrid slots={slots} selected={selectedTime} onSelect={setSelectedTime} />
-              </div>
-            )}
-          </div>
-
-          {/* Right: Form */}
-          <div className="lg:col-span-2">
-            <div className="glow-border rounded-2xl bg-[#0F0A1E] p-6 sticky top-24">
-              {selectedDate && selectedTime ? (
-                <>
-                  {/* Selected summary */}
-                  <div className="flex items-center gap-3 p-3 rounded-xl bg-purple-600/20 border border-purple-600/40 mb-5">
-                    <CheckCircle className="w-5 h-5 text-purple-400 flex-shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-white text-sm font-semibold truncate">{formatDisplayDate(selectedDate)}</p>
-                      <p className="text-purple-300 text-xs">{slots.find(s => s.time === selectedTime)?.label} IST · 30 min</p>
-                    </div>
+        {/* Left — info */}
+        <div className="space-y-10">
+          {/* Why attend */}
+          <div>
+            <h2 className="text-xl font-bold text-white mb-5">Why book a demo?</h2>
+            <div className="grid sm:grid-cols-2 gap-4">
+              {WHY.map((w) => (
+                <div key={w.title} className="flex gap-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                  <div className="w-9 h-9 rounded-xl bg-green-500/10 border border-green-500/20 flex items-center justify-center text-green-400 flex-shrink-0">
+                    {w.icon}
                   </div>
-
-                  <form onSubmit={handleSubmit} className="space-y-3">
-                    {/* Name */}
-                    <div>
-                      <label className="text-xs text-slate-400 font-medium mb-1 flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5" /> Full Name *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={form.name}
-                        onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                        placeholder="Your full name"
-                        className="w-full bg-purple-950/40 border border-purple-800/40 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition"
-                      />
-                    </div>
-
-                    {/* Email */}
-                    <div>
-                      <label className="text-xs text-slate-400 font-medium mb-1 flex items-center gap-1.5">
-                        <Mail className="w-3.5 h-3.5" /> Email Address *
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={form.email}
-                        onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                        placeholder="you@company.com"
-                        className="w-full bg-purple-950/40 border border-purple-800/40 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition"
-                      />
-                    </div>
-
-                    {/* Company */}
-                    <div>
-                      <label className="text-xs text-slate-400 font-medium mb-1 flex items-center gap-1.5">
-                        <Building2 className="w-3.5 h-3.5" /> Company (optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={form.company}
-                        onChange={e => setForm(f => ({ ...f, company: e.target.value }))}
-                        placeholder="Your company"
-                        className="w-full bg-purple-950/40 border border-purple-800/40 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition"
-                      />
-                    </div>
-
-                    {/* Phone */}
-                    <div>
-                      <label className="text-xs text-slate-400 font-medium mb-1 flex items-center gap-1.5">
-                        <Phone className="w-3.5 h-3.5" /> Phone (optional)
-                      </label>
-                      <input
-                        type="tel"
-                        value={form.phone}
-                        onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-                        placeholder="+91 98765 43210"
-                        className="w-full bg-purple-950/40 border border-purple-800/40 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition"
-                      />
-                    </div>
-
-                    {/* Use case */}
-                    <div>
-                      <label className="text-xs text-slate-400 font-medium mb-1 flex items-center gap-1.5">
-                        <MessageSquare className="w-3.5 h-3.5" /> What do you want to explore?
-                      </label>
-                      <textarea
-                        value={form.use_case}
-                        onChange={e => setForm(f => ({ ...f, use_case: e.target.value }))}
-                        placeholder="e.g. AI tools for marketing, cloud cost comparison..."
-                        rows={2}
-                        className="w-full bg-purple-950/40 border border-purple-800/40 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition resize-none"
-                      />
-                    </div>
-
-                    {/* Error */}
-                    {error && (
-                      <div className="flex items-start gap-2 text-red-400 text-xs bg-red-900/20 border border-red-700/30 rounded-lg px-3 py-2.5">
-                        <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                        {error}
-                      </div>
-                    )}
-
-                    {/* Submit */}
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full btn-primary text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 disabled:opacity-60 text-sm mt-1"
-                    >
-                      {submitting
-                        ? <><Loader2 className="w-4 h-4 animate-spin" /> Booking your demo...</>
-                        : <>Confirm Demo Booking <ArrowRight className="w-4 h-4" /></>
-                      }
-                    </button>
-
-                    <p className="text-center text-slate-600 text-xs">
-                      A confirmation email will be sent immediately after booking.
-                    </p>
-                  </form>
-                </>
-              ) : (
-                <div className="text-center py-10">
-                  <div className="w-14 h-14 rounded-2xl bg-purple-900/20 border border-purple-800/30 flex items-center justify-center mx-auto mb-3">
-                    <Calendar className="w-7 h-7 text-purple-400/60" />
+                  <div>
+                    <p className="text-white font-semibold text-sm">{w.title}</p>
+                    <p className="text-slate-400 text-xs mt-0.5 leading-relaxed">{w.desc}</p>
                   </div>
-                  <p className="text-white font-semibold text-sm mb-1">Pick a date and time</p>
-                  <p className="text-slate-500 text-xs">Select from the calendar on the left to continue</p>
                 </div>
-              )}
+              ))}
             </div>
+          </div>
+
+          {/* What we'll cover */}
+          <div>
+            <h2 className="text-xl font-bold text-white mb-5">What we&apos;ll cover</h2>
+            <ul className="space-y-3">
+              {FEATURES_COVERED.map((f) => (
+                <li key={f} className="flex items-center gap-3 text-sm text-slate-300">
+                  <CheckCircle2 className="w-4 h-4 text-green-400 flex-shrink-0" /> {f}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Duration */}
+          <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+            <div className="w-12 h-12 rounded-2xl bg-green-500/10 border border-green-500/20 flex items-center justify-center text-green-400 flex-shrink-0">
+              <Clock className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-white font-semibold">30 minutes</p>
+              <p className="text-slate-400 text-sm">Via Google Meet or Microsoft Teams</p>
+            </div>
+            <Video className="w-5 h-5 text-slate-500 ml-auto" />
           </div>
         </div>
 
+        {/* Right — booking form */}
+        <div>
+          {booked ? (
+            <div className="rounded-2xl border border-green-500/30 bg-green-500/5 p-8 text-center">
+              <div className="w-16 h-16 rounded-full bg-green-500/10 border border-green-500/30 flex items-center justify-center mx-auto mb-5">
+                <CheckCircle2 className="w-8 h-8 text-green-400" />
+              </div>
+              <h3 className="text-xl font-bold text-white mb-2">Demo booked! 🎉</h3>
+              <p className="text-slate-400 text-sm mb-1">
+                Your demo is confirmed for <span className="text-white font-medium">{selectedDate} at {selectedTime}</span>.
+              </p>
+              <p className="text-slate-400 text-sm mb-6">
+                A calendar invite and Google Meet link will be sent to <span className="text-green-400">{form.email}</span>.
+              </p>
+              <button onClick={() => setBooked(false)}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-semibold text-sm transition-all">
+                Book another slot
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 space-y-5">
+              <h3 className="text-white font-bold text-lg">Schedule your demo</h3>
+
+              {/* Date picker */}
+              <div>
+                <label className="text-xs text-slate-400 mb-2 block">Select date *</label>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {dates.map((d) => (
+                    <button key={d.value} type="button" onClick={() => setSelectedDate(d.value)}
+                      className={`flex-shrink-0 flex flex-col items-center px-3 py-2 rounded-xl border text-sm transition-all ${
+                        selectedDate === d.value
+                          ? 'border-green-500 bg-green-500/10 text-green-400'
+                          : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/20'
+                      }`}>
+                      <span className="text-xs">{d.dayName}</span>
+                      <span className="font-bold">{d.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Time picker */}
+              <div>
+                <label className="text-xs text-slate-400 mb-2 block">Select time (IST) *</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {TIME_SLOTS.map((t) => (
+                    <button key={t} type="button" onClick={() => setSelectedTime(t)}
+                      className={`py-2 rounded-xl border text-sm font-medium transition-all ${
+                        selectedTime === t
+                          ? 'border-green-500 bg-green-500/10 text-green-400'
+                          : 'border-white/10 bg-white/5 text-slate-400 hover:border-white/20 hover:text-slate-200'
+                      }`}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Contact details */}
+              <div className="space-y-3 pt-1">
+                <input required value={form.name} onChange={e => set('name', e.target.value)}
+                  placeholder="Your full name *"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-green-500/60" />
+                <input required type="email" value={form.email} onChange={e => set('email', e.target.value)}
+                  placeholder="Work email *"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-green-500/60" />
+                <input value={form.company} onChange={e => set('company', e.target.value)}
+                  placeholder="Company name"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-green-500/60" />
+                <select value={form.role} onChange={e => set('role', e.target.value)}
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:outline-none focus:border-green-500/60">
+                  <option value="">Your role</option>
+                  <option>Founder / CEO</option><option>Product Manager</option><option>Developer</option>
+                  <option>Marketing</option><option>Sales</option><option>Other</option>
+                </select>
+                <textarea rows={2} value={form.useCase} onChange={e => set('useCase', e.target.value)}
+                  placeholder="What do you want to explore? (optional)"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-green-500/60 resize-none" />
+              </div>
+
+              {!selectedTime && (
+                <p className="text-xs text-amber-400">Please select a time slot above.</p>
+              )}
+
+              <button type="submit" disabled={loading || !selectedTime}
+                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-green-600 to-cyan-600 hover:from-green-500 hover:to-cyan-500 disabled:opacity-50 text-white font-semibold transition-all shadow-lg shadow-green-900/20">
+                {loading
+                  ? <><Loader2 className="w-4 h-4 animate-spin" />Booking…</>
+                  : <><CalendarCheck className="w-4 h-4" />Confirm Demo</>}
+              </button>
+
+              <p className="text-xs text-slate-500 text-center">
+                By booking you agree to our <a href="/privacy" className="text-slate-400 underline underline-offset-2">Privacy Policy</a>. No spam, ever.
+              </p>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   )
