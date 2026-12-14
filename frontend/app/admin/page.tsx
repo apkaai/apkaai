@@ -217,7 +217,6 @@ export default function AdminDashboard() {
       setNewsletterCount(d.active || 0)
       setNewsletterSubs(d.subscribers || [])
     } catch {}
-    } catch {}
     setLoading(false)
   }
 
