@@ -3,24 +3,36 @@ import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { Menu, X, Search, BarChart3, User, LogOut, Settings, ChevronDown, Cloud, Bot, Video, FileText, CalendarCheck, Cpu } from 'lucide-react'
+import { Menu, X, Search, BarChart3, User, LogOut, Settings, ChevronDown, Cloud, Bot, Video, FileText, CalendarCheck, Cpu, GraduationCap, Flame, DollarSign, Shield, Megaphone, Sparkles, Plane } from 'lucide-react'
 import ThemeToggle from '@/components/ThemeToggle'
 import HoverPreview from '@/components/HoverPreview'
 
 const navLinks = [
-  { label: 'All Tools',      href: '/tools' },
-  { label: 'Categories',     href: '/tools#categories' },
-  { label: 'Compare',        href: '/compare' },
-  { label: 'Pricing',        href: '/pricing' },
-  { label: 'Plans',          href: '/plans' },
-  { label: 'Blog',           href: '/blog' },
-  { label: 'Contact',        href: '/contact' },
-  { label: 'Cloud',          href: '/cloud' },
-  { label: 'LLM Search',     href: '/llm' },
-  { label: 'Video Studio',   href: '/video-studio' },
-  { label: 'apkaAI Agent',   href: '/bedrock' },
-  { label: 'Proposals',      href: '/proposals' },
-  { label: 'Book Demo',      href: '/demo' },
+  { label: 'All Tools',    href: '/tools' },
+  { label: 'Compare',      href: '/compare' },
+  { label: 'Pricing',      href: '/pricing' },
+  { label: 'Plans',        href: '/plans' },
+  { label: 'Blog',         href: '/blog' },
+  { label: 'Contact',      href: '/contact' },
+  { label: 'Cloud',        href: '/cloud' },
+  { label: 'AI for All',   href: '/ai-for-all' },
+  { label: 'Enterprise',   href: '/enterprise', hasDropdown: true },
+]
+
+// "More" dropdown items
+const moreLinks = [
+  { label: 'University',     href: '/university',     icon: '🎓', desc: 'AI platform for institutions' },
+  { label: 'University API', href: '/university-api', icon: '🔌', desc: 'REST API for LMS integration' },
+  { label: 'LLM Search',     href: '/llm',            icon: '🔍', desc: 'Search Drive & Gmail with AI' },
+  { label: 'Video Studio',   href: '/video-studio',   icon: '🎬', desc: 'AI dubbing, lip-sync, DRM' },
+  { label: 'apkaAI Agent',   href: '/bedrock',        icon: '🤖', desc: 'AI chat, summarise & analyse' },
+  { label: 'Proposals',      href: '/proposals',      icon: '📄', desc: 'AI business proposal generator' },
+  { label: 'Book Demo',      href: '/demo',           icon: '📅', desc: 'Book a live demo session' },
+  { label: 'Advertise',      href: '/advertise',      icon: '📣', desc: 'Reach 2.8L+ AI users' },
+  { label: 'Itinerary',      href: '/itinerary',      icon: '✈️', desc: 'AI travel itinerary builder' },
+  { label: 'Best Offer',     href: '/best-offer',     icon: '🔥', desc: 'Top deals on AI tools' },
+  { label: 'FinOps',         href: '/finops',         icon: '💰', desc: 'Cut cloud bills by 30–50%' },
+  { label: 'apkaAI DRM',     href: '/apkaai-drm',     icon: '🔒', desc: 'Video DRM & transcoding' },
 ]
 
 // ── Auth helpers ───────────────────────────────────────────────────────────────
@@ -51,8 +63,21 @@ export default function Navbar() {
   const [query, setQuery]           = useState('')
   const [user, setUser]             = useState<{ name: string; email: string; role?: string } | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [moreOpen, setMoreOpen]       = useState(false)
   const searchInputRef              = useRef<HTMLInputElement>(null)
   const profileRef                  = useRef<HTMLDivElement>(null)
+  const moreRef                     = useRef<HTMLDivElement>(null)
+
+  // Close more dropdown on outside click
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
 
   // Load user from storage on mount
   useEffect(() => {
@@ -107,43 +132,56 @@ export default function Navbar() {
             <HoverPreview
               key={link.href}
               label={
-                link.label === 'apkaAI Agent'   ? 'AI Agent — Chat, summarise & analyse with AWS Bedrock' :
-                link.label === 'All Tools'       ? 'View all 70+ AI tools' :
-                link.label === 'Categories'      ? 'Browse tools by category' :
-                link.label === 'Compare'         ? 'Compare AI tools side by side' :
-                link.label === 'Pricing'         ? 'See pricing plans in INR' :
-                link.label === 'Blog'            ? 'Read AI tips and guides' :
-                link.label === 'Contact'         ? 'Get in touch with us' :
-                link.label === 'Cloud'           ? 'Compare cloud costs & calculate bills' :
-                link.label === 'LLM Search'      ? 'Search Google Drive & Gmail with AI' :
-                link.label === 'Video Studio'    ? 'AI video generation & lip-sync studio' :
-                link.label === 'Proposals'       ? 'Generate AI-powered business proposals' :
-                link.label === 'Book Demo'       ? 'Book a live demo with our team' :
+                link.label === 'All Tools'  ? 'View all 107+ AI tools' :
+                link.label === 'Compare'    ? 'Compare AI tools side by side' :
+                link.label === 'Pricing'    ? 'See pricing plans in INR' :
+                link.label === 'Blog'       ? 'Read AI tips and guides' :
+                link.label === 'Contact'    ? 'Get in touch with us' :
+                link.label === 'Cloud'      ? 'Compare cloud costs & calculate bills' :
+                link.label === 'AI for All' ? 'AI tools for every Indian' :
                 link.label
               }
             >
-              <Link key={link.href} href={link.href}
+              <Link href={link.href}
                 className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-all ${
-                  link.label === 'apkaAI Agent'  ? 'text-orange-400 hover:text-white bg-orange-500/10 hover:bg-orange-500/20 border border-orange-500/30 hover:border-orange-400/60' :
-                  link.label === 'Book Demo'     ? 'text-green-400 hover:text-white bg-green-500/10 hover:bg-green-500/20 border border-green-500/30 hover:border-green-400/60' :
-                  link.label === 'Compare'       ? 'text-purple-300 hover:text-white hover:bg-purple-900/30' :
-                  link.label === 'Cloud'         ? 'text-sky-300 hover:text-white hover:bg-sky-900/20' :
-                  link.label === 'LLM Search'    ? 'text-yellow-300 hover:text-white hover:bg-yellow-900/20' :
-                  link.label === 'Video Studio'  ? 'text-pink-300 hover:text-white hover:bg-pink-900/20' :
-                  link.label === 'Proposals'     ? 'text-cyan-300 hover:text-white hover:bg-cyan-900/20' :
+                  link.label === 'AI for All' ? 'text-yellow-400 hover:text-white bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/30' :
+                  link.label === 'Compare'    ? 'text-purple-300 hover:text-white hover:bg-purple-900/30' :
+                  link.label === 'Cloud'      ? 'text-sky-300 hover:text-white hover:bg-sky-900/20' :
                   'text-slate-400 hover:text-white hover:bg-purple-900/20'
                 }`}>
-                {link.label === 'apkaAI Agent'  && <Bot className="w-3.5 h-3.5" />}
-                {link.label === 'Compare'       && <BarChart3 className="w-3.5 h-3.5" />}
-                {link.label === 'Cloud'         && <Cloud className="w-3.5 h-3.5" />}
-                {link.label === 'LLM Search'    && <Cpu className="w-3.5 h-3.5" />}
-                {link.label === 'Video Studio'  && <Video className="w-3.5 h-3.5" />}
-                {link.label === 'Proposals'     && <FileText className="w-3.5 h-3.5" />}
-                {link.label === 'Book Demo'     && <CalendarCheck className="w-3.5 h-3.5" />}
+                {link.label === 'AI for All' && <Sparkles className="w-3.5 h-3.5" />}
+                {link.label === 'Compare'    && <BarChart3 className="w-3.5 h-3.5" />}
+                {link.label === 'Cloud'      && <Cloud className="w-3.5 h-3.5" />}
                 {link.label}
               </Link>
             </HoverPreview>
           ))}
+
+          {/* More dropdown */}
+          <div className="relative" ref={moreRef}>
+            <button
+              onClick={() => setMoreOpen(p => !p)}
+              className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg text-slate-400 hover:text-white hover:bg-purple-900/20 transition-all"
+            >
+              More <ChevronDown className={`w-3.5 h-3.5 transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {moreOpen && (
+              <div className="absolute top-full left-0 mt-2 w-64 bg-[#0F0A1E] border border-purple-800/40 rounded-2xl shadow-xl z-50 overflow-hidden">
+                <div className="p-2 grid grid-cols-1 gap-0.5 max-h-[80vh] overflow-y-auto">
+                  {moreLinks.map(item => (
+                    <Link key={item.href} href={item.href} onClick={() => setMoreOpen(false)}
+                      className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-purple-900/30 transition-all group">
+                      <span className="text-lg flex-shrink-0">{item.icon}</span>
+                      <div className="min-w-0">
+                        <p className="text-white text-sm font-medium group-hover:text-purple-300 transition-colors">{item.label}</p>
+                        <p className="text-slate-500 text-xs truncate">{item.desc}</p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </nav>
 
         {/* Right Actions */}
@@ -271,22 +309,26 @@ export default function Navbar() {
           {navLinks.map(link => (
             <Link key={link.href} href={link.href} onClick={() => setOpen(false)}
               className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm font-medium ${
-                link.label === 'apkaAI Agent'
-                  ? 'text-orange-400 bg-orange-500/10 border border-orange-500/20 hover:bg-orange-500/20'
-                  : link.label === 'Book Demo'
-                  ? 'text-green-400 bg-green-500/10 border border-green-500/20 hover:bg-green-500/20'
+                link.label === 'AI for All'
+                  ? 'text-yellow-400 bg-yellow-500/10 border border-yellow-500/20'
                   : 'text-slate-300 hover:text-white hover:bg-purple-900/30'
               }`}>
-              {link.label === 'apkaAI Agent'  && <Bot           className="w-4 h-4 text-orange-400" />}
-              {link.label === 'Compare'        && <BarChart3     className="w-4 h-4 text-purple-400" />}
-              {link.label === 'Cloud'          && <Cloud         className="w-4 h-4 text-sky-400" />}
-              {link.label === 'LLM Search'     && <Cpu           className="w-4 h-4 text-yellow-400" />}
-              {link.label === 'Video Studio'   && <Video         className="w-4 h-4 text-pink-400" />}
-              {link.label === 'Proposals'      && <FileText      className="w-4 h-4 text-cyan-400" />}
-              {link.label === 'Book Demo'      && <CalendarCheck className="w-4 h-4 text-green-400" />}
+              {link.label === 'AI for All' && <Sparkles className="w-4 h-4 text-yellow-400" />}
+              {link.label === 'Compare'    && <BarChart3 className="w-4 h-4 text-purple-400" />}
+              {link.label === 'Cloud'      && <Cloud className="w-4 h-4 text-sky-400" />}
               {link.label}
             </Link>
           ))}
+          {/* More links in mobile */}
+          <div className="border-t border-purple-900/30 pt-2 mt-1">
+            <p className="text-xs text-slate-600 px-3 py-1 font-semibold uppercase tracking-wide">More</p>
+            {moreLinks.map(item => (
+              <Link key={item.href} href={item.href} onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-slate-300 hover:text-white hover:bg-purple-900/30">
+                <span>{item.icon}</span> {item.label}
+              </Link>
+            ))}
+          </div>
           <div className="pt-3 border-t border-purple-900/30 grid grid-cols-2 gap-2">
             {user ? (
               <>
